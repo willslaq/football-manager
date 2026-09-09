@@ -11,8 +11,10 @@ export interface TabIndicatorRect {
  * the `--fm-indicator-left`/`--fm-indicator-right` clip-path variables used
  * by the sliding tab indicators (see AppShell's tab bar for the CSS side).
  */
-export function useTabIndicator<K extends string | number>(activeKey: K) {
-  const trackRef = useRef<HTMLElement>(null);
+export function useTabIndicator<K extends string | number, E extends HTMLElement = HTMLElement>(
+  activeKey: K,
+) {
+  const trackRef = useRef<E>(null);
   const itemRefs = useRef<Partial<Record<K, HTMLElement | null>>>({});
   const [indicator, setIndicator] = useState<TabIndicatorRect | null>(null);
 

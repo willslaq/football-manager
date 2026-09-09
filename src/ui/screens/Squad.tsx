@@ -112,7 +112,7 @@ export function Squad() {
   const career = useCareerStore((s) => s.career);
   const parentRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<Filter>('ALL');
-  const { trackRef: filtersRef, registerItem: registerFilter, indicator: filterIndicator } = useTabIndicator<Filter>(filter);
+  const { trackRef: filtersRef, registerItem: registerFilter, indicator: filterIndicator } = useTabIndicator<Filter, HTMLDivElement>(filter);
   const [sort, setSort] = useState<{ field: SortField; direction: SortDirection }>({
     field: 'strength',
     direction: 'desc',

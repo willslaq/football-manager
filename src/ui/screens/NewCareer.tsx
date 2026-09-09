@@ -15,7 +15,7 @@ export function NewCareer({ onBack }: { onBack: () => void }) {
   const [tacticalIntensity, setTacticalIntensity] = useState<TacticalIntensity>(loadTacticalIntensityPreference);
   const [division, setDivision] = useState<'A' | 'B'>('A');
   const { trackRef: divisionTrackRef, registerItem: registerDivision, indicator: divisionIndicator } =
-    useTabIndicator<'A' | 'B'>(division);
+    useTabIndicator<'A' | 'B', HTMLDivElement>(division);
   const [clubFilter, setClubFilter] = useState('');
   const [selectedClubId, setSelectedClubId] = useState<string | null>(null);
   const clubs = useCareerStore((s) => s.clubs);

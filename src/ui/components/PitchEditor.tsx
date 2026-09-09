@@ -112,7 +112,7 @@ export function PitchEditor({
   });
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
   const { trackRef: formationTrackRef, registerItem: registerFormation, indicator: formationIndicator } =
-    useTabIndicator<Formation>(formation);
+    useTabIndicator<Formation, HTMLDivElement>(formation);
 
   const playersById = useMemo(() => new Map(squad.map((p) => [p.id, p])), [squad]);
   const visibleSquad = useMemo(() => {

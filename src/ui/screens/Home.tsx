@@ -402,6 +402,7 @@ export function Home({ onNavigate }: { onNavigate: (screen: Screen) => void }) {
   return (
     <div className="home">
       <div className="home__main">
+        {!fixture && <Card><p>Não há mais jogos do seu clube nesta temporada.</p><Button disabled={loading} onClick={handleAdvanceTime}>Concluir calendário da temporada</Button></Card>}
         {fixture && homeTeam && awayTeam && (
           <div className="fm-glass-hero matchup">
             <div className="matchup__top">
@@ -479,7 +480,7 @@ export function Home({ onNavigate }: { onNavigate: (screen: Screen) => void }) {
                     {loading ? 'Simulando…' : 'Iniciar Partida'}
                   </Button>
                 ) : (
-                  <Button variant="primary" block disabled={!lineupCheck.valid || loading} onClick={handleAdvanceTime}>
+                  <Button variant="primary" block disabled={loading} onClick={handleAdvanceTime}>
                     {loading ? 'Avançando…' : 'Avançar o tempo'}
                   </Button>
                 )}

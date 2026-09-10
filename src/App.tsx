@@ -9,6 +9,7 @@ import { Academy } from './ui/screens/Academy';
 import { Lineup } from './ui/screens/Lineup';
 import { Calendar } from './ui/screens/Calendar';
 import { Table } from './ui/screens/Table';
+import { Market } from './ui/screens/Market';
 import { Finance } from './ui/screens/Finance';
 import { Settings } from './ui/screens/Settings';
 import { MatchLive } from './ui/screens/MatchLive';
@@ -93,6 +94,8 @@ function App() {
       clubCrest={club ? CLUB_CRESTS[club.id] : undefined}
       roundLabel={roundLabel}
     >
+      {career.market?.notifications.some(n => !n.read) && screen !== 'market' && <button type="button" className="eyebrow" onClick={() => setScreen('market')}>Mercado: {career.market.notifications.filter(n => !n.read).length} novidades · Abrir</button>}
+      {screen === 'market' && <Market />}
       {screen === 'squad' && <Squad />}
       {screen === 'academy' && <Academy />}
       {screen === 'lineup' && <Lineup />}

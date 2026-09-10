@@ -1,4 +1,4 @@
-export type FinanceTransactionType = 'matchday' | 'prize';
+export type FinanceTransactionType = 'matchday' | 'prize' | 'transfer' | 'wage' | 'commercial' | 'bonus' | 'loan' | 'termination' | 'installment';
 
 /**
  * Um lançamento no extrato do clube do jogador — `CareerState.financeLog` só rastreia o clube do
@@ -13,7 +13,7 @@ export interface FinanceTransaction {
   type: FinanceTransactionType;
   /** Texto pronto pra exibição (ex.: "Bilheteria vs. Palmeiras", "Premiação Série A — 3º lugar"). */
   description: string;
-  /** Sempre positivo nesta fase (só receita — bilheteria/premiação; sem despesas ainda). */
+  /** Receitas positivas e despesas negativas, em EUR. */
   amountEur: number;
   balanceAfterEur: number;
 }

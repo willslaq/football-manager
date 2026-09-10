@@ -21,6 +21,7 @@ export function sectorSlotCounts(formation: Formation): { defense: number; midfi
  * jogador (SRS M4) e para testar o motor de partida (M3).
  */
 export function pickAutoLineup(squad: Player[], formation: Formation): Player[] {
+  squad = squad.filter(p => p.suspendedMatches === 0);
   const goalkeeper = sortByStrengthDesc(squad.filter((p) => positionSector(p.position) === 'goalkeeper'))[0];
   const slots = sectorSlotCounts(formation);
 

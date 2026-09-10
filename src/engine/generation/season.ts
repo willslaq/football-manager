@@ -167,7 +167,14 @@ export function generateNextSeason(previousYear: number, teamsByCompetitionId: R
   const calendar: CalendarEntry[] = [];
   DIVISIONS.forEach((division, i) => {
     const dates = assignFixtureDates(division.fixturesRaw, 1, anchors[i]);
-    competitions[i].fixtures = buildFixtures(division.fixturesRaw, dates);
+    const originalTeams = division.standingsRaw.standings.map(entry => entry.clubId);
+    const currentTeams = competitions[i].teams;
+    const departed = originalTeams.filter(id => !currentTeams.includes(id));
+    const newcomers = currentTeams.filter(id => !originalTeams.includes(id));
+    const replacement = new Map(departed.map((id, index) => [id, newcomers[index]]));
+    competitions[i].fixtures = buildFixtures(division.fixturesRaw, dates).map(round => round.map(f => ({
+      ...f, homeTeamId: replacement.get(f.homeTeamId) ?? f.homeTeamId, awayTeamId: replacement.get(f.awayTeamId) ?? f.awayTeamId,
+    })));
     calendar.push(...buildCalendar(division.fixturesRaw, competitions[i].id));
   });
 

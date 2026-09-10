@@ -1,3 +1,4 @@
+import type { MarketState } from './market';
 import type { ClubId, Club } from './club';
 import type { FinanceTransaction } from './finance';
 import type { Player, PlayerId } from './player';
@@ -52,4 +53,6 @@ export interface CareerState {
   settings: CareerSettings;
   /** Extrato financeiro do clube do jogador — ver `FinanceTransaction`. Só o clube do jogador, não o mundo inteiro. */
   financeLog: FinanceTransaction[];
+  /** Undefined only on saves predating the market; backfilled in setCareer. */
+  market?: MarketState;
 }

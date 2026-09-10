@@ -1,3 +1,4 @@
+import { validateMarketState } from './validateMarketState';
 import { POSITIONS } from './types/player';
 import { SEASON_STATES } from './types/season';
 import { TACTICAL_INTENSITIES } from './types/tactics';
@@ -21,7 +22,7 @@ function validatePlayer(player: Player, errors: string[]): void {
 
   if (!player.id) errors.push(`${label}: id vazio`);
   if (!player.name) errors.push(`${label}: name vazio`);
-  if (!inRange(player.age, 15, 45)) errors.push(`${label}: age fora do intervalo [15, 45]`);
+  if (!inRange(player.age, 15, player.retired ? 130 : 45)) errors.push(`${label}: age fora do intervalo [15, 45]`);
   if (!POSITIONS.includes(player.position)) {
     errors.push(`${label}: position inválida (${player.position})`);
   }
@@ -42,7 +43,7 @@ function validatePlayer(player: Player, errors: string[]): void {
   }
 }
 
-function validateClub(club: Club, playerIds: Set<string>, errors: string[]): void {
+function validateClub(club: Club, playerIds: Set<string>, errors: string[], allowEmpty = false): void {
   const label = `club ${club.id}`;
 
   if (!club.id) errors.push(`${label}: id vazio`);
@@ -53,7 +54,7 @@ function validateClub(club: Club, playerIds: Set<string>, errors: string[]): voi
   if (club.stadiumCapacity <= 0) errors.push(`${label}: stadiumCapacity deve ser > 0`);
   if (!Number.isFinite(club.budget) || club.budget < 0) errors.push(`${label}: budget inválido (${club.budget})`);
   if (!Number.isFinite(club.ticketPrice) || club.ticketPrice <= 0) errors.push(`${label}: ticketPrice inválido (${club.ticketPrice})`);
-  if (club.squad.length === 0) errors.push(`${label}: squad vazio`);
+  if (!allowEmpty && club.squad.length === 0) errors.push(`${label}: squad vazio`);
 
   for (const playerId of club.squad) {
     if (!playerIds.has(playerId)) {
@@ -90,7 +91,7 @@ export function validateCareerState(state: CareerState): ValidationResult {
   if (playerIds.size !== players.length) errors.push('world.players possui ids duplicados');
 
   for (const player of players) validatePlayer(player, errors);
-  for (const club of clubs) validateClub(club, playerIds, errors);
+  for (const club of clubs) validateClub(club, playerIds, errors, state.market !== undefined);
 
   if (!clubIds.has(state.playerClubId)) {
     errors.push(`playerClubId referencia clube inexistente (${state.playerClubId})`);
@@ -190,10 +191,11 @@ export function validateCareerState(state: CareerState): ValidationResult {
   (state.financeLog ?? []).forEach((entry, index) => {
     const label = `financeLog[${index}]`;
     if (!ISO_DATE_RE.test(entry.date)) errors.push(`${label}: date inválido (${entry.date})`);
-    if (entry.type !== 'matchday' && entry.type !== 'prize') errors.push(`${label}: type inválido (${entry.type})`);
-    if (!Number.isFinite(entry.amountEur) || entry.amountEur < 0) errors.push(`${label}: amountEur inválido (${entry.amountEur})`);
+    if (!['matchday', 'prize', 'transfer', 'wage', 'commercial', 'bonus', 'loan', 'termination', 'installment'].includes(entry.type)) errors.push(`${label}: type inválido (${entry.type})`);
+    if (!Number.isFinite(entry.amountEur)) errors.push(`${label}: amountEur inválido (${entry.amountEur})`);
     if (!Number.isFinite(entry.balanceAfterEur)) errors.push(`${label}: balanceAfterEur inválido (${entry.balanceAfterEur})`);
   });
 
+  errors.push(...validateMarketState(state));
   return { valid: errors.length === 0, errors };
 }

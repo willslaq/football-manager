@@ -1,3 +1,4 @@
+import { reconcileMarketLineup } from '../engine/simulation/market';
 import { create } from 'zustand';
 import { MAX_SUBSTITUTIONS_PER_TEAM } from '../engine';
 import { assignToSlots, buildSlots } from '../engine/simulation/formation';
@@ -176,6 +177,7 @@ export function applyPendingSwaps(
 }
 
 interface CareerStore {
+  marketAction: (action: import('../engine/types/market').MarketAction) => void;
   clubs: ClubSummary[];
   career: CareerState | null;
   lineup: Lineup | null;
@@ -274,7 +276,7 @@ export const useCareerStore = create<CareerStore>((set, get) => {
         pendingLoadedSelection = null;
         set({
           career: response.payload.state,
-          lineup: loaded?.lineup ?? response.payload.suggestedLineup,
+          lineup: reconcileMarketLineup(loaded?.lineup ?? response.payload.suggestedLineup, response.payload.state),
           tactics: loaded?.tactics ?? response.payload.suggestedTactics,
           lastMatch: null,
           liveMatch: null,
@@ -415,7 +417,7 @@ export const useCareerStore = create<CareerStore>((set, get) => {
         const currentLineup = get().lineup;
         set({
           career: state,
-          lineup: currentLineup ? removeSuspendedStarters(currentLineup, state.world.players) : currentLineup,
+          lineup: currentLineup ? reconcileMarketLineup(removeSuspendedStarters(currentLineup, state.world.players), state) : currentLineup,
           lastMatch: response.payload.playerMatch,
           liveMatch: null,
           loading: false,
@@ -424,6 +426,10 @@ export const useCareerStore = create<CareerStore>((set, get) => {
         scheduleAutoSave();
         break;
       }
+      case 'marketUpdated':
+        set({ career: response.payload.state, lineup: get().lineup ? reconcileMarketLineup(get().lineup!, response.payload.state) : null, loading: false, error: null });
+        scheduleAutoSave();
+        break;
       case 'settingsUpdated':
         set({ career: response.payload.state });
         break;
@@ -431,6 +437,10 @@ export const useCareerStore = create<CareerStore>((set, get) => {
         set({ career: response.payload.state });
         break;
       case 'error':
+        if (response.payload.requestType === 'marketAction') {
+          set({ error: response.payload.message, loading: false });
+          break;
+        }
         liveMatchRequestId = null;
         set({ error: response.payload.message, loading: false, liveMatch: null });
         break;
@@ -456,6 +466,12 @@ export const useCareerStore = create<CareerStore>((set, get) => {
     saves: [],
     activeSaveId: null,
     autoSaveEnabled: loadAutoSavePreference(),
+
+    marketAction: (action) => {
+      if (get().loading || get().liveMatch || !get().career) return;
+      set({ loading: true, error: null });
+      send({ type: 'marketAction', requestId: crypto.randomUUID(), payload: { action } });
+    },
 
     listClubs: (seed) => {
       set({ loading: true, error: null });

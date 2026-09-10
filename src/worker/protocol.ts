@@ -1,6 +1,7 @@
 // Tipos das mensagens trocadas entre a UI e o Worker do motor.
 // A UI nunca muta o estado do motor diretamente — só troca mensagens tipadas.
 
+import type { MarketAction } from '../engine/types/market';
 import type {
   CareerState,
   ClubId,
@@ -131,7 +132,10 @@ export interface PromotePlayerRequest {
   payload: { clubId: ClubId; playerId: PlayerId };
 }
 
+export interface MarketActionRequest { type: 'marketAction'; requestId: string; payload: { action: MarketAction }; }
+
 export type EngineRequest =
+  | MarketActionRequest
   | ListClubsRequest
   | StartCareerRequest
   | AdvanceTimeRequest
@@ -259,7 +263,7 @@ export interface LiveMatchSubstitutionAppliedResponse {
 export interface ErrorResponse {
   type: 'error';
   requestId: string;
-  payload: { message: string };
+  payload: { message: string; requestType?: EngineRequest['type'] };
 }
 
 /** Confirma a promoção de uma promessa — só atualiza `career`, mesmo padrão de `SettingsUpdatedResponse`. */
@@ -270,6 +274,7 @@ export interface PlayerPromotedResponse {
 }
 
 export type EngineResponse =
+  | { type: 'marketUpdated'; requestId: string; payload: { state: CareerState } }
   | ClubsListResponse
   | CareerStateResponse
   | RoundResultResponse

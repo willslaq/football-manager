@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useTabIndicator } from '../hooks/useTabIndicator';
 import './AppShell.css';
 
-export type HubScreen = 'home' | 'squad' | 'academy' | 'lineup' | 'calendar' | 'table' | 'finance' | 'settings';
+export type HubScreen = 'home' | 'squad' | 'academy' | 'lineup' | 'calendar' | 'table' | 'finance' | 'market' | 'settings';
 
 const TABS: { id: HubScreen; label: string }[] = [
   { id: 'home', label: 'Início' },
@@ -13,6 +13,7 @@ const TABS: { id: HubScreen; label: string }[] = [
   { id: 'calendar', label: 'Calendário' },
   { id: 'table', label: 'Tabela' },
   { id: 'finance', label: 'Finanças' },
+  { id: 'market', label: 'Mercado' },
   { id: 'settings', label: 'Configurações' },
 ];
 
@@ -122,6 +123,7 @@ const TAB_ICONS: Record<HubScreen, () => ReactNode> = {
   calendar: IconCalendar,
   table: IconTable,
   finance: IconFinance,
+  market: IconFinance,
   settings: IconSettings,
 };
 

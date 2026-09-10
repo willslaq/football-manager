@@ -1,6 +1,7 @@
 // Instancia o motor e roteia mensagens tipadas entre a UI e o motor de simulação.
 // Único lugar com estado mutável de carreira — o motor em si continua puro.
 
+import { applyMarketAction, initializeMarket, synchronizeMarketAcademy } from '../engine/simulation/market';
 import {
   advanceCalendar,
   backfillFixtureDates,
@@ -87,7 +88,14 @@ self.onmessage = (event: MessageEvent<EngineRequest>) => {
   const request = event.data;
 
   try {
+    if (liveSessions.size && ['marketAction', 'advanceTime', 'startMatch', 'startNewSeason', 'promotePlayer', 'setCareer', 'startCareer'].includes(request.type)) throw new Error('Aguarde o fim da partida.');
     switch (request.type) {
+      case 'marketAction': {
+        if (!career) throw new Error('Nenhuma carreira iniciada');
+        career = applyMarketAction(career, request.payload.action, request.requestId);
+        respond({ type: 'marketUpdated', requestId: request.requestId, payload: { state: career } });
+        break;
+      }
       case 'listClubs': {
         const world = generateWorld(request.payload.seed);
 
@@ -444,7 +452,7 @@ self.onmessage = (event: MessageEvent<EngineRequest>) => {
         );
         const seriesATeamIds = new Set(baseSeason.competitions[0]?.teams ?? []);
 
-        const normalized: CareerState = {
+        let normalized: CareerState = {
           ...incoming,
           settings: incoming.settings ?? { tacticalIntensity: 'subtle' },
           season: baseSeason.currentDate ? baseSeason : backfillFixtureDates(baseSeason, new Date().toISOString().slice(0, 10)),
@@ -483,6 +491,8 @@ self.onmessage = (event: MessageEvent<EngineRequest>) => {
             goldenGlove: entry.goldenGlove ?? null,
           })),
         };
+        // Saves de antes do mercado não têm contratos/orçamentos — gera com a mesma seed e data atual, sem cobranças retroativas.
+        normalized = initializeMarket(normalized);
         const result = validateCareerState(normalized);
         if (!result.valid) {
           throw new Error(`Estado de carreira inválido: ${result.errors.slice(0, 5).join('; ')}`);
@@ -516,7 +526,7 @@ self.onmessage = (event: MessageEvent<EngineRequest>) => {
 
       case 'promotePlayer': {
         if (!career) throw new Error('Nenhuma carreira iniciada');
-        career = promotePlayer(career, request.payload.clubId, request.payload.playerId);
+        career = synchronizeMarketAcademy(promotePlayer(career, request.payload.clubId, request.payload.playerId));
         respond({ type: 'playerPromoted', requestId: request.requestId, payload: { state: career } });
         break;
       }
@@ -525,7 +535,7 @@ self.onmessage = (event: MessageEvent<EngineRequest>) => {
     respond({
       type: 'error',
       requestId: request.requestId,
-      payload: { message: err instanceof Error ? err.message : String(err) },
+      payload: { message: err instanceof Error ? err.message : String(err), requestType: request.type },
     });
   }
 };

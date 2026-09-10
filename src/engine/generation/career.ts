@@ -1,6 +1,7 @@
 import type { CareerState, Trainer } from '../types/career';
 import type { ClubId } from '../types/club';
 import type { TacticalIntensity } from '../types/tactics';
+import { initializeMarket } from '../simulation/market';
 import { generateWorld } from './world';
 import { generateSeason } from './season';
 
@@ -10,7 +11,7 @@ export function createBrasileiraoCareer(
   playerClubId: ClubId,
   tacticalIntensity: TacticalIntensity = 'subtle',
 ): CareerState {
-  return {
+  return initializeMarket({
     seed,
     trainer,
     playerClubId,
@@ -19,7 +20,7 @@ export function createBrasileiraoCareer(
     history: [],
     settings: { tacticalIntensity },
     financeLog: [],
-  };
+  });
 }
 
 /** Muda o quanto o motor pesa formação/estilo na simulação — configuração do save, ajustável a qualquer momento. */

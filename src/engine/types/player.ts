@@ -58,6 +58,8 @@ export interface PlayerSeasonStats {
 }
 
 export interface Player {
+  /** Retained for historical records after leaving professional football. */
+  retired?: boolean;
   id: PlayerId;
   name: string;
   age: number;

@@ -14,6 +14,7 @@ import {
   CLUB_MORALE_WIN_DELTA,
   CONDITION_RECOVERY_PER_DAY,
 } from './config';
+import { advanceMarketTo, recordMarketStats } from './market';
 import { applyMatchdayRevenue } from './finance';
 import { autoAssign, buildSlots, slotPositionsByPlayer } from './formation';
 import { simulateMatch, type MatchTeamInput } from './match';
@@ -359,6 +360,7 @@ function commitFixturesBatch(
   let players = state.world.players;
   let clubs = state.world.clubs;
   let financeLog = state.financeLog;
+  let market = state.market;
   const competitions = state.season.competitions.map((c) => ({ ...c, fixtures: c.fixtures.map((r) => [...r]) }));
 
   for (const { competitionIndex, roundIndex, fixture } of refs) {
@@ -389,6 +391,7 @@ function commitFixturesBatch(
     );
     competitions[competitionIndex].standings = applyResultToStandings(competitions[competitionIndex].standings, playedFixture);
 
+    const previousPlayers = players;
     const stats = collectMatchStatMaps(home.players, away.players, result);
     const homeClub = clubsById.get(fixture.homeTeamId);
     const awayClub = clubsById.get(fixture.awayTeamId);
@@ -414,10 +417,11 @@ function commitFixturesBatch(
       clubs = clubs.map((c) => (c.id === awayClub.id ? { ...c, morale } : c));
     }
 
+    market = recordMarketStats(market, state.season.year, competitions[competitionIndex].id, clubs, previousPlayers, players);
     onCommitted(playedFixture);
   }
 
-  return { ...state, world: { ...state.world, players, clubs }, season: { ...state.season, competitions }, financeLog };
+  return { ...state, world: { ...state.world, players, clubs }, season: { ...state.season, competitions }, financeLog, market };
 }
 
 export interface AdvanceCalendarResult {
@@ -444,9 +448,6 @@ export function advanceCalendar(state: CareerState, input: AdvanceRoundInput): A
     throw new Error('advanceCalendar: a temporada já terminou');
   }
 
-  const playersById = new Map(state.world.players.map((p) => [p.id, p]));
-  const clubsById = new Map(state.world.clubs.map((c) => [c.id, c]));
-
   let workingState = state;
   let cursor = addDays(state.season.currentDate, 1);
   const simulatedAlongTheWay: Fixture[] = [];
@@ -460,12 +461,16 @@ export function advanceCalendar(state: CareerState, input: AdvanceRoundInput): A
       break;
     }
 
-    const daysPassed = toEpochDay(date) - toEpochDay(workingState.season.currentDate);
+    const previousDate = workingState.season.currentDate;
+    workingState = advanceMarketTo(workingState, date, true);
+    const actualDate = workingState.market ? workingState.season.currentDate : date;
+    const daysPassed = toEpochDay(actualDate) - toEpochDay(previousDate);
     workingState = {
       ...workingState,
       world: { ...workingState.world, players: recoverCondition(workingState.world.players, daysPassed) },
     };
 
+    if (actualDate < date) break;
     const onDate = fixturesOnDate(workingState.season.competitions, date);
     const playerRef = onDate.find(
       (r) => r.fixture.homeTeamId === state.playerClubId || r.fixture.awayTeamId === state.playerClubId,
@@ -479,7 +484,7 @@ export function advanceCalendar(state: CareerState, input: AdvanceRoundInput): A
       break;
     }
 
-    workingState = commitFixturesBatch(workingState, onDate, input, clubsById, playersById, (f) =>
+    workingState = commitFixturesBatch(workingState, onDate, input, new Map(workingState.world.clubs.map(c => [c.id, c])), new Map(workingState.world.players.map(p => [p.id, p])),  (f) =>
       simulatedAlongTheWay.push(f),
     );
     workingState = { ...workingState, season: { ...workingState.season, currentDate: date } };
@@ -531,6 +536,10 @@ export function startMatchDay(state: CareerState, input: AdvanceRoundInput): Sta
     throw new Error('startMatchDay: escalação do jogador precisa ter exatamente 11 titulares');
   }
 
+  const ownSquad = new Set(state.world.clubs.find(c => c.id === state.playerClubId)?.squad ?? []);
+  if (new Set(input.playerLineup.starters).size !== 11 || input.playerLineup.starters.some(id => !ownSquad.has(id) || state.world.players.find(p => p.id === id)?.suspendedMatches !== 0)) {
+    throw new Error('Escalação contém jogador indisponível ou fora do clube. Revise a escalação.');
+  }
   const playersById = new Map(state.world.players.map((p) => [p.id, p]));
   const clubsById = new Map(state.world.clubs.map((c) => [c.id, c]));
 
@@ -581,7 +590,7 @@ export function startMatchDay(state: CareerState, input: AdvanceRoundInput): Sta
 
   let simulatedAlongTheWay: Fixture[] = [];
   let seasonFinished = false;
-  if (!hasMoreForPlayer) {
+  if (!hasMoreForPlayer && !workingState.market) {
     const swept = advanceCalendar(workingState, input);
     workingState = swept.nextState;
     simulatedAlongTheWay = swept.simulatedAlongTheWay;
@@ -666,7 +675,7 @@ export function commitPlayerMatchResult(
     ),
   };
 
-  return {
+  const next: CareerState = {
     ...state,
     world: {
       clubs: revenue.clubs.map((c) => (moraleByClub.has(c.id) ? { ...c, morale: moraleByClub.get(c.id)! } : c)),
@@ -686,6 +695,14 @@ export function commitPlayerMatchResult(
     season: { ...nextSeason, currentRound: deriveCurrentRound(nextSeason, state.playerClubId) },
     financeLog: revenue.transaction ? [...state.financeLog, revenue.transaction] : state.financeLog,
   };
+  next.market = recordMarketStats(state.market, state.season.year, ctx.competitionId, state.world.clubs, state.world.players, next.world.players);
+  // Sweep only AFTER committing the last live result: market events may change its rosters.
+  if (next.market && next.season.state !== 'finished' && !next.season.competitions.some(c => c.fixtures.some(r => r.some(f => !f.result && f.date > ctx.playerFixture.date && [f.homeTeamId, f.awayTeamId].includes(next.playerClubId))))) {
+    const own = ctx.homeTeamInput.clubId === next.playerClubId ? ctx.homeTeamInput : ctx.awayTeamInput;
+    const ids = own.players.map(p => p.id);
+    return advanceCalendar(next, { playerTactics: own.tactics, playerLineup: { starters: ids, formation: own.tactics.formation, captain: ids[0], penaltyTaker: ids[0], freeKickTaker: ids[0] } }).nextState;
+  }
+  return next;
 }
 
 /**

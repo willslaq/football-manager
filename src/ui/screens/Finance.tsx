@@ -14,7 +14,7 @@ const TICKET_PRICE_STEP_EUR = 1;
 
 const TRANSACTION_LABEL: Record<FinanceTransaction['type'], string> = {
   matchday: 'Bilheteria',
-  prize: 'Premiação',
+  prize: 'Premiação', transfer: 'Transferência', wage: 'Salários', commercial: 'Comercial', bonus: 'Luvas', loan: 'Empréstimo', termination: 'Rescisão', installment: 'Parcela',
 };
 
 function formatEntryDate(iso: string): string {
@@ -85,7 +85,7 @@ export function Finance() {
                     <span className="finance__row-desc">{entry.description}</span>
                     <Badge tone={entry.type === 'prize' ? 'floodlight' : 'neutral'}>{TRANSACTION_LABEL[entry.type]}</Badge>
                   </div>
-                  <span className="finance__row-amount numeric">+{formatEurBRL(entry.amountEur)}</span>
+                  <span className="finance__row-amount numeric" style={{ color: entry.amountEur < 0 ? 'var(--fm-danger)' : undefined }}>{entry.amountEur > 0 ? '+' : ''}{formatEurBRL(entry.amountEur)}</span>
                   <span className="finance__row-balance numeric">{formatEurBRL(entry.balanceAfterEur)}</span>
                 </div>
               ))}

@@ -1,6 +1,7 @@
 // Fim de temporada: resumo (campeão, Libertadores/acesso, rebaixados, artilheiro, luva de ouro) e
 // transição pra temporada seguinte. Funções puras — devolvem novo estado, não mutam o recebido.
 
+import { advanceMarketTo, competitionStatPlayers, synchronizeMarketAcademy } from './market';
 import { generateNextSeason } from '../generation/season';
 import { moraleFromFinalStanding } from '../generation/attributes';
 import type { CareerHistoryEntry, CareerState } from '../types/career';
@@ -76,7 +77,7 @@ export function buildSeasonSummary(state: CareerState, competitionIndex = 0): Se
   const table = sortStandings(competition.standings);
   const isSeriesA = competitionIndex === 0;
 
-  const divisionPlayers = playersInClubs(state, new Set(competition.teams));
+  const divisionPlayers = state.market ? competitionStatPlayers(state, competition.id) : playersInClubs(state, new Set(competition.teams));
   const topScorer = findLeader(divisionPlayers, (s) => s.goals);
   const goldenGlove = findLeader(divisionPlayers, (s) => s.saves);
 
@@ -198,7 +199,7 @@ export function startNewSeason(state: CareerState): CareerState {
 
   const players = [
     ...state.world.players
-      .filter((player) => !academy.releasedPlayerIds.has(player.id))
+      .filter((player) => state.market || !academy.releasedPlayerIds.has(player.id))
       .map((player) => {
         const developed = academyPlayerIds.has(player.id)
           ? developAcademyPlayer(player)
@@ -216,7 +217,7 @@ export function startNewSeason(state: CareerState): CareerState {
     ...academy.newPlayers,
   ];
 
-  return {
+  const next: CareerState = {
     ...state,
     world: { clubs, players },
     season: generateNextSeason(state.season.year, {
@@ -226,4 +227,18 @@ export function startNewSeason(state: CareerState): CareerState {
     history: [...state.history, historyEntryA, historyEntryB],
     financeLog,
   };
+  if (next.market) {
+    next.market = structuredClone(next.market);
+    for (const id of academy.releasedPlayerIds) delete next.market.contracts[id];
+    const targetDate = next.season.year + '-01-01';
+    next.season.currentDate = targetDate;
+    // Process the offseason before the next fixture, including contracts and wages.
+    const advanced = advanceMarketTo(next, targetDate);
+    for (const c of advanced.world.clubs) {
+      const f = advanced.market!.finances[c.id];
+      f.transferLimitEur = Math.max(0, Math.round(c.budget * .6));
+    }
+    return synchronizeMarketAcademy(advanced);
+  }
+  return next;
 }
